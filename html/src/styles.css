@@ -641,18 +641,25 @@ a {
 }
 
 .daily-review-kicker {
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   color: #5e7770;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 .daily-review-title {
-  width: 220px;
+  width: 260px;
+  min-height: 34px;
+  padding: 2px 0;
   border: 0;
   background: transparent;
   color: #173439;
   font-weight: 800;
+  font-size: 20px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .daily-review-title:focus {
@@ -664,21 +671,25 @@ a {
 }
 
 .daily-review-actions select,
+.daily-review-actions input,
 .daily-review-table input,
 .daily-review-table select,
-.daily-review-comment textarea {
+.daily-review-field,
+.daily-review-comment-editor {
   border: 1px solid rgba(34, 73, 67, 0.14);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.88);
   color: #173439;
 }
 
-.daily-review-actions select {
+.daily-review-actions select,
+.daily-review-actions input {
   min-height: 30px;
   padding: 5px 8px;
 }
 
 .daily-review-table-wrap {
+  position: relative;
   min-height: 0;
   overflow: auto;
   border: 1px solid rgba(35, 85, 84, 0.1);
@@ -687,7 +698,7 @@ a {
 
 .daily-review-table {
   width: 100%;
-  min-width: 660px;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
@@ -713,29 +724,61 @@ a {
   font-size: 12px;
 }
 
-.daily-review-table .gain-input {
-  width: 76px;
+.daily-review-field {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 7px;
+  font-size: 12px;
 }
 
-.key-point-group {
-  display: flex;
-  flex-wrap: wrap;
+.daily-review-name-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
   gap: 4px;
-  min-width: 150px;
 }
 
-.key-point-chip {
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 7px;
-  background: rgba(22, 68, 65, 0.08);
-  color: #315956;
-  font-size: 11px;
+.stock-type-star {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  font-size: 15px;
+  line-height: 1;
 }
 
-.key-point-chip.active {
-  background: #1f5857;
-  color: #fffaf4;
+.stock-type-star.core {
+  color: #dc2626;
+}
+
+.stock-type-star.trendLeader {
+  color: #f97316;
+}
+
+.stock-type-star.catchUp {
+  color: #2563eb;
+}
+
+.stock-type-star.empty {
+  color: transparent;
+}
+
+.gain-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.daily-review-table .gain-input {
+  width: 100%;
+}
+
+.gain-field span {
+  color: #476363;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .daily-review-remove {
@@ -747,9 +790,32 @@ a {
   color: #8b462d;
 }
 
-.daily-review-add-row {
-  margin: 8px;
-  width: auto;
+.daily-review-row-insert {
+  left: 12px;
+  bottom: -9px;
+}
+
+.daily-review-insert-first {
+  left: 12px;
+  top: 32px;
+}
+
+.daily-review-name-cell:hover .daily-review-row-insert,
+.daily-review-table-wrap:hover .daily-review-insert-first {
+  opacity: 1;
+}
+
+.daily-review-stock-type-menu {
+  position: absolute;
+  z-index: 50;
+  display: grid;
+  gap: 6px;
+  width: 132px;
+  padding: 8px;
+  border: 1px solid rgba(22, 51, 58, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 14px 28px rgba(25, 54, 51, 0.16);
 }
 
 .daily-review-comment {
@@ -764,10 +830,9 @@ a {
   font-weight: 800;
 }
 
-.daily-review-comment textarea {
+.daily-review-comment-editor {
   width: 100%;
   min-height: 70px;
-  resize: none;
   padding: 8px 10px;
 }
 

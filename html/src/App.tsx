@@ -128,6 +128,7 @@ type TableModel = {
 
 type TrendType = '' | '启动' | '上涨中' | '震荡' | '下跌' | '破位';
 type KeyPointType = '3日线' | '5日线' | '10日线' | '20日线';
+type DailyReviewStockType = '' | 'core' | 'trendLeader' | 'catchUp';
 
 type DailyReviewStock = {
   id: string;
@@ -135,6 +136,7 @@ type DailyReviewStock = {
   gain: string;
   trend: TrendType;
   keyPoints: KeyPointType[];
+  stockType: DailyReviewStockType;
   note: string;
 };
 
@@ -158,6 +160,7 @@ type TextStyle = {
 type TextStyleTarget = 'title' | 'content';
 type StickerType = 'sun' | 'moon' | 'star' | 'heart' | 'cloud' | 'flower' | 'flag' | 'check' | 'alert' | 'idea' | 'rocket' | 'pin' | 'smile';
 type TableDimensionAction = 'insert' | 'delete';
+type DailyReviewTextField = 'stockName' | 'stockNote' | 'comment';
 
 type TextStyleDefaults = Record<TextStyleTarget, TextStyle>;
 
@@ -166,6 +169,8 @@ type ActiveTextEdit = {
   target: TextStyleTarget;
   rowIndex?: number;
   colIndex?: number;
+  dailyReviewField?: DailyReviewTextField;
+  dailyReviewStockId?: string;
 };
 
 type CanvasNodeState = {
@@ -204,7 +209,7 @@ type CanvasNodeData = CanvasNodeState & {
   onResizeStop: (nodeId: string, width: number, height: number) => void;
   onHoverChange: (nodeId: string, entering: boolean) => void;
   onCompositionChange: (composing: boolean) => void;
-  onInputFocus: (nodeId: string, target: TextStyleTarget) => void;
+  onInputFocus: (nodeId: string, target: TextStyleTarget, context?: Pick<ActiveTextEdit, 'dailyReviewField' | 'dailyReviewStockId'>) => void;
   onInputBlur: (nodeId: string) => void;
   autoFocusContent: boolean;
 };
@@ -242,6 +247,12 @@ const DEFAULT_DRAW_WIDTH = 3;
 const DRAW_WIDTH_OPTIONS = [2, 3, 5, 8, 12, 18];
 const TREND_OPTIONS: TrendType[] = ['', '启动', '上涨中', '震荡', '下跌', '破位'];
 const KEY_POINT_OPTIONS: KeyPointType[] = ['3日线', '5日线', '10日线', '20日线'];
+const DAILY_REVIEW_STOCK_TYPE_OPTIONS: { value: DailyReviewStockType; label: string }[] = [
+  { value: '', label: '清除类型' },
+  { value: 'core', label: '核心' },
+  { value: 'trendLeader', label: '趋势中军' },
+  { value: 'catchUp', label: '补涨' }
+];
 const STICKER_OPTIONS: { type: StickerType; label: string }[] = [
   { type: 'sun', label: '太阳' },
   { type: 'moon', label: '月亮' },
@@ -837,7 +848,56 @@ function EditorPage() {
 
   const updateNodeTextStyle = useCallback((nodeId: string, target: TextStyleTarget, value: Partial<TextStyle>) => {
     const richTextChange = applyRichTextSelectionStyle(value);
-    if (richTextChange && activeTextEdit?.nodeId === nodeId && value.color && value.fontSize === undefined) {
+    if (activeTextEdit?.nodeId === nodeId && activeTextEdit.dailyReviewField) {
+      setNodes((current) =>
+        current.map((node) => {
+          if (node.id !== nodeId || !node.data.dailyReview) {
+            return node;
+          }
+          const review = node.data.dailyReview;
+          const activeDate = review.activeDate;
+          const records = review.records.map((record) => {
+            if (record.date !== activeDate) {
+              return record;
+            }
+            if (activeTextEdit.dailyReviewField === 'comment') {
+              return {
+                ...record,
+                comment: richTextChange?.html ?? applyInlineTextStyle(record.comment, value)
+              };
+            }
+            if (!activeTextEdit.dailyReviewStockId) {
+              return record;
+            }
+            return {
+              ...record,
+              stocks: record.stocks.map((stock) => {
+                if (stock.id !== activeTextEdit.dailyReviewStockId) {
+                  return stock;
+                }
+                const key: 'name' | 'note' = activeTextEdit.dailyReviewField === 'stockName' ? 'name' : 'note';
+                return {
+                  ...stock,
+                  [key]: richTextChange?.html ?? applyInlineTextStyle(stock[key], value)
+                };
+              })
+            };
+          });
+          return {
+            ...node,
+            data: {
+              ...node.data,
+              dailyReview: {
+                ...review,
+                records
+              }
+            }
+          };
+        })
+      );
+      return;
+    }
+    if (richTextChange && activeTextEdit?.nodeId === nodeId) {
       setNodes((current) =>
         current.map((node) => {
           if (node.id !== nodeId) {
@@ -1015,13 +1075,13 @@ function EditorPage() {
     setSelectedDrawStrokeId(null);
   }, [selectedDrawStrokeId]);
 
-  const handleInputFocus = useCallback((nodeId: string, target: TextStyleTarget) => {
+  const handleInputFocus = useCallback((nodeId: string, target: TextStyleTarget, context?: Pick<ActiveTextEdit, 'dailyReviewField' | 'dailyReviewStockId'>) => {
     setSelectedNodeId(nodeId);
     setSelectedEdgeId(null);
     setSelectedDrawStrokeId(null);
     setNodeContextMenu(null);
     setSelectedTextTarget(target);
-    setActiveTextEdit({ nodeId, target });
+    setActiveTextEdit({ nodeId, target, ...context });
   }, []);
 
   const handleCellFocus = useCallback((nodeId: string, rowIndex: number, colIndex: number) => {
@@ -2336,7 +2396,7 @@ function TableNode({ id, data, selected }: NodeProps<RenderNode>) {
         onCompositionChange={data.onCompositionChange}
       />
 
-      <div className="table-scroll" ref={tableScrollRef}>
+      <div className="table-scroll" ref={tableScrollRef} onWheel={handleScrollableWheel}>
         <table className="table-grid">
           <thead>
             <tr>
@@ -2456,6 +2516,8 @@ function TableNode({ id, data, selected }: NodeProps<RenderNode>) {
 function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
   const review = data.dailyReview ?? createDefaultDailyReview();
   const activeRecord = review.records.find((record) => record.date === review.activeDate) ?? review.records[0] ?? createDailyReviewRecord(getDefaultDate());
+  const tableWrapRef = useRef<HTMLDivElement | null>(null);
+  const [stockTypeMenu, setStockTypeMenu] = useState<{ stockId: string; x: number; y: number } | null>(null);
 
   const commit = (nextReview: DailyReviewModel) => data.onDailyReviewChange(id, normalizeDailyReview(nextReview));
   const updateRecord = (patch: Partial<DailyReviewRecord>) => {
@@ -2473,17 +2535,46 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
       )
     });
   };
-  const addStock = () => {
+  const insertStock = (index: number) => {
+    const insertIndex = Math.min(Math.max(index, 0), activeRecord.stocks.length);
     updateRecord({
       stocks: [
-        ...activeRecord.stocks,
-        createDailyReviewStock('')
+        ...activeRecord.stocks.slice(0, insertIndex),
+        createDailyReviewStock(''),
+        ...activeRecord.stocks.slice(insertIndex)
       ]
     });
   };
   const removeStock = (stockId: string) => {
     updateRecord({
       stocks: activeRecord.stocks.filter((stock) => stock.id !== stockId)
+    });
+  };
+  const updateActiveRecordDate = (nextDate: string) => {
+    if (!nextDate) {
+      return;
+    }
+    if (review.records.some((record) => record.id !== activeRecord.id && record.date === nextDate)) {
+      commit({ ...review, activeDate: nextDate });
+      return;
+    }
+    commit({
+      ...review,
+      activeDate: nextDate,
+      records: review.records.map((record) =>
+        record.id === activeRecord.id ? { ...record, date: nextDate } : record
+      )
+    });
+  };
+  const openStockTypeMenu = (event: React.MouseEvent, stockId: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const container = tableWrapRef.current;
+    const containerRect = container?.getBoundingClientRect();
+    setStockTypeMenu({
+      stockId,
+      x: container && containerRect ? event.clientX - containerRect.left + container.scrollLeft : 0,
+      y: container && containerRect ? event.clientY - containerRect.top + container.scrollTop : 0
     });
   };
   const addTodayRecord = () => {
@@ -2511,15 +2602,25 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
       <div className="daily-review-header">
         <div>
           <div className="daily-review-kicker">每日复盘</div>
-          <input
+          <RichTextEditor
             className="daily-review-title nodrag"
             value={data.title}
-            onChange={(event) => data.onFieldChange(id, 'title', event.target.value)}
-            onPointerDown={stopInputPointerEvent}
-            onMouseDown={stopInputPointerEvent}
+            textStyle={getDailyReviewTitleStyle(data.titleStyle)}
+            onCommit={(value) => data.onFieldChange(id, 'title', value)}
+            onFocusInput={() => data.onInputFocus(id, 'title')}
+            onBlurInput={() => data.onInputBlur(id)}
+            onCompositionChange={data.onCompositionChange}
           />
         </div>
         <div className="daily-review-actions">
+          <input
+            className="daily-review-date nodrag"
+            type="date"
+            value={activeRecord.date}
+            onChange={(event) => updateActiveRecordDate(event.target.value)}
+            onPointerDown={stopInputPointerEvent}
+            onMouseDown={stopInputPointerEvent}
+          />
           <select
             className="nodrag"
             value={review.activeDate}
@@ -2535,7 +2636,7 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
         </div>
       </div>
 
-      <div className="daily-review-table-wrap">
+      <div className="daily-review-table-wrap" ref={tableWrapRef} onWheel={handleScrollableWheel}>
         <table className="daily-review-table">
           <thead>
             <tr>
@@ -2548,13 +2649,38 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
             </tr>
           </thead>
           <tbody>
-            {activeRecord.stocks.map((stock) => (
-              <tr key={stock.id}>
-                <td>
-                  <input className="nodrag" value={stock.name} onChange={(event) => updateStock(stock.id, { name: event.target.value })} onPointerDown={stopInputPointerEvent} onMouseDown={stopInputPointerEvent} />
+            {activeRecord.stocks.map((stock, stockIndex) => (
+              <tr key={stock.id} onContextMenu={(event) => openStockTypeMenu(event, stock.id)}>
+                <td className="daily-review-name-cell">
+                  <span className={`stock-type-star ${stock.stockType || 'empty'}`} aria-hidden="true">
+                    {stock.stockType ? '★' : ''}
+                  </span>
+                  <RichTextEditor
+                    className="daily-review-field nodrag"
+                    value={stock.name}
+                    textStyle={data.contentStyle}
+                    onCommit={(value) => updateStock(stock.id, { name: value })}
+                    onFocusInput={() => data.onInputFocus(id, 'content', { dailyReviewField: 'stockName', dailyReviewStockId: stock.id })}
+                    onBlurInput={() => data.onInputBlur(id)}
+                    onCompositionChange={data.onCompositionChange}
+                  />
+                  <button
+                    aria-label={`在第 ${stockIndex + 1} 行后新增股票`}
+                    className="table-insert-control daily-review-row-insert"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      insertStock(stockIndex + 1);
+                    }}
+                    type="button"
+                  >
+                    +
+                  </button>
                 </td>
                 <td>
-                  <input className="nodrag gain-input" placeholder="+0.00%" value={stock.gain} onChange={(event) => updateStock(stock.id, { gain: event.target.value })} onPointerDown={stopInputPointerEvent} onMouseDown={stopInputPointerEvent} />
+                  <div className="gain-field">
+                    <input className="nodrag gain-input" placeholder="+0.00" value={stock.gain} onChange={(event) => updateStock(stock.id, { gain: event.target.value })} onPointerDown={stopInputPointerEvent} onMouseDown={stopInputPointerEvent} />
+                    <span>%</span>
+                  </div>
                 </td>
                 <td>
                   <select className="nodrag" value={stock.trend} onChange={(event) => updateStock(stock.id, { trend: event.target.value as TrendType })} onPointerDown={stopInputPointerEvent} onMouseDown={stopInputPointerEvent}>
@@ -2564,30 +2690,29 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
                   </select>
                 </td>
                 <td>
-                  <div className="key-point-group">
-                    {KEY_POINT_OPTIONS.map((point) => {
-                      const checked = stock.keyPoints.includes(point);
-                      return (
-                        <button
-                          className={`key-point-chip ${checked ? 'active' : ''}`}
-                          key={point}
-                          onClick={() => {
-                            updateStock(stock.id, {
-                              keyPoints: checked
-                                ? stock.keyPoints.filter((value) => value !== point)
-                                : [...stock.keyPoints, point]
-                            });
-                          }}
-                          type="button"
-                        >
-                          {point}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <select
+                    className="nodrag"
+                    value={stock.keyPoints[0] ?? ''}
+                    onChange={(event) => updateStock(stock.id, { keyPoints: event.target.value ? [event.target.value as KeyPointType] : [] })}
+                    onPointerDown={stopInputPointerEvent}
+                    onMouseDown={stopInputPointerEvent}
+                  >
+                    <option value="">未选</option>
+                    {KEY_POINT_OPTIONS.map((point) => (
+                      <option key={point} value={point}>{point}</option>
+                    ))}
+                  </select>
                 </td>
                 <td>
-                  <input className="nodrag" value={stock.note} onChange={(event) => updateStock(stock.id, { note: event.target.value })} onPointerDown={stopInputPointerEvent} onMouseDown={stopInputPointerEvent} />
+                  <RichTextEditor
+                    className="daily-review-field nodrag"
+                    value={stock.note}
+                    textStyle={data.contentStyle}
+                    onCommit={(value) => updateStock(stock.id, { note: value })}
+                    onFocusInput={() => data.onInputFocus(id, 'content', { dailyReviewField: 'stockNote', dailyReviewStockId: stock.id })}
+                    onBlurInput={() => data.onInputBlur(id)}
+                    onCompositionChange={data.onCompositionChange}
+                  />
                 </td>
                 <td>
                   <button className="daily-review-remove" onClick={() => removeStock(stock.id)} type="button">×</button>
@@ -2596,19 +2721,50 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
             ))}
           </tbody>
         </table>
-        <button className="context-menu-button daily-review-add-row" onClick={addStock} type="button">新增股票</button>
+        <button
+          aria-label="新增第一只股票"
+          className="table-insert-control daily-review-insert-first"
+          onClick={() => insertStock(0)}
+          type="button"
+        >
+          +
+        </button>
+        {stockTypeMenu ? (
+          <div
+            className="daily-review-stock-type-menu"
+            style={{ left: stockTypeMenu.x, top: stockTypeMenu.y }}
+            onMouseDown={stopInputPointerEvent}
+            onClick={stopInputPointerEvent}
+          >
+            {DAILY_REVIEW_STOCK_TYPE_OPTIONS.map((option) => (
+              <button
+                className="context-menu-button"
+                key={option.value || 'empty'}
+                onClick={() => {
+                  updateStock(stockTypeMenu.stockId, { stockType: option.value });
+                  setStockTypeMenu(null);
+                }}
+                type="button"
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
-      <label className="daily-review-comment">
+      <div className="daily-review-comment">
         <span>板块评语</span>
-        <textarea
-          className="nodrag"
+        <RichTextEditor
+          className="daily-review-comment-editor nodrag"
           value={activeRecord.comment}
-          onChange={(event) => updateRecord({ comment: event.target.value })}
-          onPointerDown={stopInputPointerEvent}
-          onMouseDown={stopInputPointerEvent}
+          textStyle={data.contentStyle}
+          onCommit={(value) => updateRecord({ comment: value })}
+          onFocusInput={() => data.onInputFocus(id, 'content', { dailyReviewField: 'comment' })}
+          onBlurInput={() => data.onInputBlur(id)}
+          onCompositionChange={data.onCompositionChange}
         />
-      </label>
+      </div>
     </div>
   );
 }
@@ -3191,13 +3347,17 @@ function createDailyReviewStock(name: string): DailyReviewStock {
     gain: '',
     trend: '',
     keyPoints: [],
+    stockType: '',
     note: ''
   };
 }
 
 function createDailyReviewRecord(date: string, sourceStocks: DailyReviewStock[] = []): DailyReviewRecord {
   const stocks = sourceStocks.length
-    ? sourceStocks.map((stock) => createDailyReviewStock(stock.name))
+    ? sourceStocks.map((stock) => ({
+        ...createDailyReviewStock(stock.name),
+        stockType: stock.stockType
+      }))
     : [createDailyReviewStock('')];
   return {
     id: makeId('day'),
@@ -3259,6 +3419,7 @@ function normalizeDailyReview(value: unknown): DailyReviewModel {
         gain: typeof stock.gain === 'string' ? stock.gain : '',
         trend,
         keyPoints,
+        stockType: isDailyReviewStockType(stock.stockType) ? stock.stockType : '',
         note: typeof stock.note === 'string' ? stock.note : ''
       }];
     });
@@ -3274,6 +3435,10 @@ function normalizeDailyReview(value: unknown): DailyReviewModel {
     ? value.activeDate
     : safeRecords[safeRecords.length - 1].date;
   return { activeDate, records: safeRecords };
+}
+
+function isDailyReviewStockType(value: unknown): value is DailyReviewStockType {
+  return typeof value === 'string' && DAILY_REVIEW_STOCK_TYPE_OPTIONS.some((option) => option.value === value);
 }
 
 function pruneTableCells(cells: Record<string, string>, rows: number, cols: number) {
@@ -3508,7 +3673,7 @@ function normalizeEditableHtml(element: HTMLElement) {
 }
 
 function applyRichTextSelectionStyle(style: Partial<TextStyle>): { html: string } | null {
-  if (typeof window === 'undefined' || !style.color || style.fontSize !== undefined) {
+  if (typeof window === 'undefined' || (!style.color && style.fontSize === undefined)) {
     return null;
   }
   const selection = window.getSelection();
@@ -3521,7 +3686,7 @@ function applyRichTextSelectionStyle(style: Partial<TextStyle>): { html: string 
     return null;
   }
   const span = document.createElement('span');
-  span.style.color = style.color;
+  applyTextStyleToElement(span, style);
   try {
     range.surroundContents(span);
   } catch {
@@ -3534,6 +3699,25 @@ function applyRichTextSelectionStyle(style: Partial<TextStyle>): { html: string 
   nextRange.selectNodeContents(span);
   selection.addRange(nextRange);
   return { html: normalizeEditableHtml(editor) };
+}
+
+function applyInlineTextStyle(value: string, style: Partial<TextStyle>) {
+  if (!style.color && style.fontSize === undefined) {
+    return value;
+  }
+  const span = document.createElement('span');
+  applyTextStyleToElement(span, style);
+  span.innerHTML = value || '<br>';
+  return span.outerHTML;
+}
+
+function applyTextStyleToElement(element: HTMLElement, style: Partial<TextStyle>) {
+  if (style.color) {
+    element.style.color = style.color;
+  }
+  if (style.fontSize !== undefined) {
+    element.style.fontSize = `${normalizeTextStyle({ ...DEFAULT_TEXT_STYLE, fontSize: style.fontSize }).fontSize}px`;
+  }
 }
 
 function getEditableAncestor(node: Node) {
@@ -3561,8 +3745,19 @@ function getTextInputProps(textStyle: TextStyle) {
     onClick: stopInputPointerEvent,
     onDoubleClick: stopInputPointerEvent,
     onKeyDown: stopInputPointerEvent,
-    onKeyUp: stopInputPointerEvent
+    onKeyUp: stopInputPointerEvent,
+    onWheel: handleScrollableWheel
   };
+}
+
+function handleScrollableWheel(event: React.WheelEvent<HTMLElement>) {
+  const element = event.currentTarget;
+  const hasVerticalOverflow = element.scrollHeight > element.clientHeight;
+  const hasHorizontalOverflow = element.scrollWidth > element.clientWidth;
+  if (!hasVerticalOverflow && !hasHorizontalOverflow) {
+    return;
+  }
+  event.stopPropagation();
 }
 
 function stopInputPointerEvent(event: React.SyntheticEvent) {
@@ -3587,6 +3782,13 @@ function normalizeTextStyle(style?: Partial<TextStyle> | Record<string, unknown>
     : DEFAULT_TEXT_STYLE.color;
 
   return { fontSize, color };
+}
+
+function getDailyReviewTitleStyle(style: TextStyle): TextStyle {
+  return {
+    ...style,
+    fontSize: style.fontSize === DEFAULT_TEXT_STYLE.fontSize ? 20 : style.fontSize
+  };
 }
 
 function getDefaultTextStyleDefaults(): TextStyleDefaults {
