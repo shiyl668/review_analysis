@@ -1,0 +1,67 @@
+[base]
+name = 'ai_camera_web'
+web_port = 8000
+debug = true
+ws_ping_interval = 300    # If you encounter websocket disconnection, you can try to increase this value, E.g: 36000
+ws_ping_timeout = 300
+default_rpc_timeout = 15
+
+[service]
+default_invitation_code = "default"
+
+[rpc_q]
+hik = "hik_rpc_queue"
+DH = "dh_rpc_queue"
+
+[evt_q]
+hik = "hik_evt_queue"
+DH = "dh_evt_queue"
+
+[security]
+# jwt config
+token_url = "/api/user/token"
+# to get a string like this run: openssl rand -hex 32
+SECRET_KEY = "fb904043b28c422518e24a24cf0768dcdf09eb98d76ac33cbe5458c23f7b3db5"
+ACCESS_TOKEN_EXPIRE_MINUTES = 10080  # 访问令牌过期分钟 =60*24*7
+ALGORITHM = "HS256"
+
+# hash config
+schemes = ["bcrypt"]
+
+[log]
+allow_log = false
+log_output_dir = "./logs"
+# exce_handler config
+mailhost = ["smtp.qq.com", "25"]
+is_use_ssl = false
+fromaddr = ""
+toaddrs = [""]
+credentials = ["", ""]
+subject = "base_fastapi"
+mail_time_interval = 600
+
+[dyncmic]
+config_file_path = "./config/dynamic.toml"
+
+
+[database]
+    [database.mysql]
+    mysql_host = "127.0.0.1"
+    mysql_port = 3306
+    mysql_user = "root"
+    mysql_passwd = "tongyi"
+    mysql_db = "fupan"
+    async_engine = false
+
+    user_table_name = "user"
+    role_table_name = "role"
+    permission_table_name = "permission"
+    user_role_table_name = "user_role_link"
+    role_permission_table_name = "role_permission_link"
+
+    [database.redis]
+    redis_host = "127.0.0.1"
+    redis_port = 6379
+    redis_db = 1
+
+

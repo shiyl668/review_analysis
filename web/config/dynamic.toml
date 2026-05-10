@@ -1,0 +1,32 @@
+using_config_id = 2
+next_config_id = 3
+
+[0]
+suitability = 0.95
+DESCRIPTION = "default"
+
+[field]
+suitability = "匹配度"
+"mysql.mysql_host" = "主机IP"
+"mysql.mysql_port" = "端口号"
+"mysql.mysql_user" = "用户名"
+"mysql.mysql_passwd" = "密码"
+"mysql.mysql_db" = "数据库"
+
+[2]
+DESCRIPTION = "config"
+suitability = 1.0
+
+[0.mysql]
+mysql_host = "127.0.0.1"
+mysql_port = 3306
+mysql_user = "root"
+mysql_passwd = "qingtong"
+mysql_db = "test_fastapi"
+
+[2.mysql]
+mysql_host = "127.0.0.1"
+mysql_port = 3306
+mysql_user = "root"
+mysql_passwd = "qingtong"
+mysql_db = "DB"

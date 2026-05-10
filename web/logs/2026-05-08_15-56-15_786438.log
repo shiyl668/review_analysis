@@ -1,0 +1,16 @@
+2026-05-08 15:56:19.850 | ERROR    | uvicorn.lifespan.on:121 - Traceback (most recent call last):
+  File "D:\Miniforge3\envs\fupan\lib\site-packages\starlette\routing.py", line 677, in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+  File "D:\Miniforge3\envs\fupan\lib\contextlib.py", line 199, in __aenter__
+    return await anext(self.gen)
+  File "D:\BeijingQingTong\BeijingQingTong\相机测试\ai_camera_web\review_analysis\review_analysis\web\core\initial.py", line 39, in lifespan
+    await caller.client.connect()
+  File "D:\Miniforge3\envs\fupan\lib\site-packages\aiomqsrv\client.py", line 84, in connect
+    self.transport, self.protocol = await aioamqp.connect(**self.connection)
+  File "D:\Miniforge3\envs\fupan\lib\site-packages\aioamqp\__init__.py", line 47, in connect
+    transport, protocol = await asyncio.get_running_loop().create_connection(
+  File "D:\Miniforge3\envs\fupan\lib\asyncio\base_events.py", line 1084, in create_connection
+    raise OSError('Multiple exceptions: {}'.format(
+OSError: Multiple exceptions: [Errno 10061] Connect call failed ('127.0.0.1', 5672), [Errno 10061] Connect call failed ('::1', 5672, 0, 0)
+
+2026-05-08 15:56:19.851 | ERROR    | uvicorn.lifespan.on:59 - Application startup failed. Exiting.
