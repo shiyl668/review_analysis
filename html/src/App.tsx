@@ -2621,17 +2621,6 @@ function DailyReviewNode({ id, data, selected }: NodeProps<RenderNode>) {
             onPointerDown={stopInputPointerEvent}
             onMouseDown={stopInputPointerEvent}
           />
-          <select
-            className="nodrag"
-            value={review.activeDate}
-            onChange={(event) => commit({ ...review, activeDate: event.target.value })}
-            onPointerDown={stopInputPointerEvent}
-            onMouseDown={stopInputPointerEvent}
-          >
-            {review.records.map((record) => (
-              <option key={record.id} value={record.date}>{record.date}</option>
-            ))}
-          </select>
           <button className="node-chip" onClick={addTodayRecord} type="button">新增今日</button>
         </div>
       </div>
