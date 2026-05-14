@@ -1,7 +1,7 @@
 import os
 import sys
 
-from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, Boolean, JSON, Text, Float, UniqueConstraint
+from sqlalchemy import Column, String, Integer, Date, DateTime, ForeignKey, Boolean, JSON, Text, Float, UniqueConstraint
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
@@ -210,6 +210,20 @@ class ReviewTableCell(Base):
 
     session = relationship("ReviewSession", back_populates="table_cells")
     node = relationship("ReviewNode", back_populates="table_cells")
+
+
+class DailyReview(Base):
+    __tablename__ = "daily_review"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    review_date = Column(Date, nullable=False, index=True)
+    title = Column(String(100), nullable=False, index=True)
+    market_environment = Column(Text, default='')
+    tomorrow_plan = Column(Text, default='')
+    operation_analysis = Column(Text, default='')
+    directions = Column(JSON, nullable=True)
+    create_time = Column(DateTime, server_default=func.now())
+    update_time = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 if not _cfg.async_engine:

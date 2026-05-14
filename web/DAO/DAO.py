@@ -17,6 +17,7 @@ ReviewSession = orm_models.ReviewSession
 ReviewNode = orm_models.ReviewNode
 ReviewEdge = orm_models.ReviewEdge
 ReviewTableCell = orm_models.ReviewTableCell
+DailyReview = orm_models.DailyReview
 
 ASYNC_MODE = cfg.database.mysql.async_engine
 
@@ -279,6 +280,10 @@ class ReviewSessionDAO(BaseDAO):
 
             session.query(ReviewTableCell).filter(ReviewTableCell.session_id == review_id).delete()
             session.query(ReviewEdge).filter(ReviewEdge.session_id == review_id).delete()
+            session.query(ReviewNode).filter(ReviewNode.session_id == review_id).update(
+                {ReviewNode.parent_id: None},
+                synchronize_session=False,
+            )
             session.query(ReviewNode).filter(ReviewNode.session_id == review_id).delete()
             session.flush()
 
@@ -328,3 +333,79 @@ class ReviewEdgeDAO(BaseDAO):
 class ReviewTableCellDAO(BaseDAO):
     Cls = ReviewTableCell
     async_mode = ASYNC_MODE
+
+
+class DailyReviewDAO(BaseDAO):
+    Cls = DailyReview
+    async_mode = ASYNC_MODE
+
+    @staticmethod
+    def _to_dict(review):
+        if not review:
+            return None
+        data = review.to_dict()
+        if data.get("review_date") is not None:
+            data["review_date"] = data["review_date"].isoformat()
+        if data.get("create_time") is not None:
+            data["create_time"] = data["create_time"].isoformat()
+        if data.get("update_time") is not None:
+            data["update_time"] = data["update_time"].isoformat()
+        data["directions"] = data.get("directions") or []
+        return data
+
+    @classmethod
+    def list_daily_reviews(cls, start_date=None, end_date=None):
+        with cls.DBSession() as session:
+            query = session.query(DailyReview)
+            if start_date:
+                query = query.filter(DailyReview.review_date >= start_date)
+            if end_date:
+                query = query.filter(DailyReview.review_date <= end_date)
+            reviews = query.order_by(DailyReview.review_date.desc(), DailyReview.id.desc()).all()
+            return [cls._to_dict(review) for review in reviews]
+
+    @classmethod
+    def list_daily_reviews_chronological(cls, start_date=None, end_date=None):
+        with cls.DBSession() as session:
+            query = session.query(DailyReview)
+            if start_date:
+                query = query.filter(DailyReview.review_date >= start_date)
+            if end_date:
+                query = query.filter(DailyReview.review_date <= end_date)
+            reviews = query.order_by(DailyReview.review_date.asc(), DailyReview.id.asc()).all()
+            return [cls._to_dict(review) for review in reviews]
+
+    @classmethod
+    def get_daily_review(cls, daily_review_id):
+        with cls.DBSession() as session:
+            review = session.query(DailyReview).filter(DailyReview.id == daily_review_id).one_or_none()
+            return cls._to_dict(review)
+
+    @classmethod
+    def create_daily_review(cls, data):
+        with cls.DBSession() as session:
+            review = DailyReview(
+                review_date=data["review_date"],
+                title=data.get("title") or f"{data['review_date']} 每日复盘",
+                market_environment=data.get("market_environment", ""),
+                tomorrow_plan=data.get("tomorrow_plan", ""),
+                operation_analysis=data.get("operation_analysis", ""),
+                directions=data.get("directions") or [],
+            )
+            session.add(review)
+            session.commit()
+            session.refresh(review)
+            return cls._to_dict(review)
+
+    @classmethod
+    def update_daily_review(cls, daily_review_id, data):
+        with cls.DBSession() as session:
+            review = session.query(DailyReview).filter(DailyReview.id == daily_review_id).one_or_none()
+            if not review:
+                return None
+            for key, value in data.items():
+                if value is not None:
+                    setattr(review, key, value)
+            session.commit()
+            session.refresh(review)
+            return cls._to_dict(review)

@@ -13,7 +13,7 @@ from fastapi.openapi.docs import (
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 sys.path.append('.')
-from routers import items, users, reviews
+from routers import daily_reviews, items, users, reviews
 from core.deps import log_request_info
 from core.middlewares import proc_custom_exception
 from core.initial import cfg
@@ -22,6 +22,7 @@ ROUTERS = (
     users.router, 
     items.router, 
     reviews.router,
+    daily_reviews.router,
 )
 app = FastAPI(title=cfg.base.name.upper(), docs_url=None, redoc_url=None)
 

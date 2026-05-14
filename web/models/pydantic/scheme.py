@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -112,3 +112,21 @@ class ReviewCanvasSaveModel(BaseModel):
     nodes: List[ReviewNodeSaveModel] = Field(default_factory=list)
     edges: List[ReviewEdgeSaveModel] = Field(default_factory=list)
     table_cells: List[ReviewTableCellSaveModel] = Field(default_factory=list)
+
+
+class DailyReviewPayloadModel(BaseModel):
+    review_date: date
+    title: str = ''
+    market_environment: str = ''
+    tomorrow_plan: str = ''
+    operation_analysis: str = ''
+    directions: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class DailyReviewUpdateModel(BaseModel):
+    review_date: Optional[date] = None
+    title: Optional[str] = None
+    market_environment: Optional[str] = None
+    tomorrow_plan: Optional[str] = None
+    operation_analysis: Optional[str] = None
+    directions: Optional[List[Dict[str, Any]]] = None
